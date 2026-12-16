@@ -19,7 +19,13 @@ fn check_alignment<T>(bytes: &[u8]) -> Result<(), Error> {
 
 #[inline(always)]
 fn check_length<T>(bytes: &[u8], len: usize) -> Result<(), Error> {
-    if mem::size_of::<T>() > 0 && (bytes.len() / mem::size_of::<T>()) < len {
+    if mem::size_of::<T>() == 0 {
+        if len > core::isize::MAX as usize {
+            Err(Error::TooShort)
+        } else {
+            Ok(())
+        }
+    } else if (bytes.len() / mem::size_of::<T>()) < len {
         Err(Error::TooShort)
     } else {
         Ok(())
@@ -106,7 +112,11 @@ pub fn slice_from_bytes<T>(bytes: &[u8]) -> Result<&[T], Error>
 where
     T: Plain,
 {
-    let len = bytes.len() / mem::size_of::<T>();
+    let len = if mem::size_of::<T>() == 0 {
+        0
+    } else {
+        bytes.len() / mem::size_of::<T>()
+    };
     slice_from_bytes_len(bytes, len)
 }
 
@@ -152,7 +162,11 @@ pub fn slice_from_mut_bytes<T>(bytes: &mut [u8]) -> Result<&mut [T], Error>
 where
     T: Plain,
 {
-    let len = bytes.len() / mem::size_of::<T>();
+    let len = if mem::size_of::<T>() == 0 {
+        0
+    } else {
+        bytes.len() / mem::size_of::<T>()
+    };
     slice_from_mut_bytes_len(bytes, len)
 }
 
@@ -168,7 +182,7 @@ where
     try!(check_alignment::<T>(bytes));
     try!(check_length::<T>(bytes, len));
     Ok(unsafe {
-        slice::from_raw_parts_mut(bytes.as_ptr() as *mut T, len)
+        slice::from_raw_parts_mut(bytes.as_mut_ptr() as *mut T, len)
     })
 }
 
