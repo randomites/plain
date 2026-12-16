@@ -143,3 +143,44 @@ fn arrays() {
     is_plain([0u8; 17]);
     is_plain([0u8; 32]);
 }
+
+#[repr(C)]
+#[derive(Copy, Clone, Debug, PartialEq)]
+struct ZeroSized;
+
+unsafe impl Plain for ZeroSized {}
+
+#[test]
+fn slice_from_mut_bytes_allows_writing() {
+    let mut backing = [0u32; 4];
+    {
+        let bytes = unsafe { as_mut_bytes(&mut backing) };
+        let words = slice_from_mut_bytes_len::<u32>(bytes, 4).unwrap();
+        words[0] = 0x11223344;
+        words[3] = 0x55667788;
+    }
+    assert_eq!(backing[0], 0x11223344);
+    assert_eq!(backing[3], 0x55667788);
+}
+
+#[test]
+fn zst_slice_conversions_do_not_panic_or_overflow() {
+    let mut buf = [0u8; 8];
+    let s = slice_from_bytes::<ZeroSized>(&buf).unwrap();
+    assert_eq!(s.len(), 0);
+
+    let sm = slice_from_mut_bytes::<ZeroSized>(&mut buf).unwrap();
+    assert_eq!(sm.len(), 0);
+
+    let s2 = slice_from_bytes_len::<ZeroSized>(&buf, 4).unwrap();
+    assert_eq!(s2.len(), 4);
+
+    assert_eq!(
+        slice_from_bytes_len::<ZeroSized>(&buf, usize::MAX),
+        Err(Error::TooShort)
+    );
+    assert_eq!(
+        slice_from_mut_bytes_len::<ZeroSized>(&mut buf, usize::MAX),
+        Err(Error::TooShort)
+    );
+}
